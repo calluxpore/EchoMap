@@ -2,6 +2,8 @@
 
 **EchoMap** is an assistive, accessibility-first spatial memory web application that streams live camera and microphone input to **Gemini 4 Live** (`gemini-4-live`) and pins visual observations in real time on an open-source **Leaflet + OpenStreetMap** map.
 
+![EchoMap unified split workspace showing live camera capture and OpenStreetMap spatial memory details](docs/echomap-preview.jpg)
+
 Designed as a unified single-page workspace with persistent mode switching (**Split** `/`, **Capture** `/capture`, **Map** `/map`) that keeps active camera, microphone, GPS, and Gemini Live streams alive across view changes:
 - **`/` (Unified Split View — Default):** Displays the **Capture Studio** and real-time **OpenStreetMap + Spatial memories** side-by-side on desktop (stacked on mobile) so newly pinned memories appear immediately on the map.
 - **`/capture` (Capture Focus):** Full-height camera viewport with a status and GPS/mic toolbar above it, the Companion caption below it, and one control dock (**Start live**, **Quick pin**, **Mute**, **Retry / Refresh GPS**). A **Pinned** toast with **Show on map** appears after each save.
