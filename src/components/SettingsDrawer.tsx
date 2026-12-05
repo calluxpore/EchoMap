@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, KeyRound, ShieldCheck, Trash2, X } from 'lucide-react';
+import { Eye, EyeOff, X } from 'lucide-react';
 import { SIMULATED_PRESETS } from '../lib/media';
 
 export interface SettingsDrawerProps {
@@ -17,6 +17,9 @@ export interface SettingsDrawerProps {
   focusApiKeyOnOpen: boolean;
 }
 
+const FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+
 export function SettingsDrawer({
   open,
   onClose,
@@ -32,11 +35,14 @@ export function SettingsDrawer({
   focusApiKeyOnOpen,
 }: SettingsDrawerProps) {
   const [showApiKey, setShowApiKey] = useState(false);
+  const drawerRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const apiKeyInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+
+    const returnFocusTo = document.activeElement as HTMLElement | null;
 
     window.requestAnimationFrame(() => {
       if (focusApiKeyOnOpen) {
@@ -50,32 +56,53 @@ export function SettingsDrawer({
       if (event.key === 'Escape') {
         event.preventDefault();
         onClose();
+        return;
+      }
+      // Keep keyboard focus inside the modal sheet
+      if (event.key === 'Tab' && drawerRef.current) {
+        const items = Array.from(drawerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (returnFocusTo && returnFocusTo.isConnected) {
+        window.requestAnimationFrame(() => returnFocusTo.focus());
+      }
+    };
   }, [open, focusApiKeyOnOpen, onClose]);
 
   if (!open) {
     return null;
   }
 
+  const hasKey = apiKey.trim().length > 0;
+
   return (
     <div className="settings-backdrop" onClick={onClose}>
       <aside
+        ref={drawerRef}
         id="echomap-settings-drawer"
-        className="settings-drawer"
+        className="settings-sheet"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="settings-drawer-title"
+        aria-labelledby="settings-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="drawer-header">
-          <div>
-            <h2 id="settings-drawer-title" style={{ marginTop: 0 }}>
-              EchoMap Settings
-            </h2>
-          </div>
+        <div className="sheet-header">
+          <h2 id="settings-title" className="sheet-title">
+            Settings
+          </h2>
           <button
             ref={closeBtnRef}
             type="button"
@@ -83,110 +110,133 @@ export function SettingsDrawer({
             onClick={onClose}
             aria-label="Close settings"
           >
-            <X size={20} aria-hidden="true" />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="api-key-field">
-          <label htmlFor="gemini-api-key-input" className="api-key-label">
-            <KeyRound size={16} aria-hidden="true" />
-            <span>Gemini API Key</span>
-          </label>
-          <div className="api-key-row">
-            <input
-              ref={apiKeyInputRef}
-              id="gemini-api-key-input"
-              name="geminiApiKey"
-              type={showApiKey ? 'text' : 'password'}
-              className="api-key-input"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="Paste your Gemini API key…"
-              value={apiKey}
-              onChange={(e) => onApiKeyChange(e.target.value)}
-            />
-            <button
-              type="button"
-              className="capture-btn"
-              aria-pressed={showApiKey}
-              aria-label={showApiKey ? 'Hide Gemini API key' : 'Show Gemini API key'}
-              onClick={() => setShowApiKey((prev) => !prev)}
-            >
-              {showApiKey ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-              <span>{showApiKey ? 'Hide' : 'Show'}</span>
-            </button>
-            {apiKey && (
-              <button
-                type="button"
-                className="capture-btn"
-                aria-label="Clear Gemini API key"
-                onClick={() => {
-                  onClearApiKey();
-                  apiKeyInputRef.current?.focus();
-                }}
-              >
-                <Trash2 size={18} aria-hidden="true" />
-                <span>Clear</span>
-              </button>
+        <div className="sheet-body">
+          <section className="sheet-section" aria-labelledby="settings-gemini">
+            <div className="sheet-section-head">
+              <h3 id="settings-gemini" className="sheet-section-title">
+                Gemini
+              </h3>
+              <span className={`key-state${hasKey ? ' is-ready' : ''}`}>
+                <span className="status-dot" aria-hidden="true" />
+                {hasKey ? 'Key saved' : 'Key needed'}
+              </span>
+            </div>
+
+            <div className="field">
+              <label htmlFor="gemini-api-key-input" className="field-label">
+                API key
+              </label>
+              <div className="key-input-wrap">
+                <input
+                  ref={apiKeyInputRef}
+                  id="gemini-api-key-input"
+                  name="geminiApiKey"
+                  type={showApiKey ? 'text' : 'password'}
+                  className="text-input text-input--mono"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Paste your key"
+                  aria-describedby="gemini-api-key-hint"
+                  value={apiKey}
+                  onChange={(e) => onApiKeyChange(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="key-input-toggle"
+                  aria-pressed={showApiKey}
+                  aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
+                  title={showApiKey ? 'Hide' : 'Show'}
+                  onClick={() => setShowApiKey((prev) => !prev)}
+                >
+                  {showApiKey ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                </button>
+              </div>
+              <p id="gemini-api-key-hint" className="field-hint">
+                Kept in this browser only and never sent to the EchoMap server. It turns on Start
+                live and the written captions for Quick pin.
+              </p>
+              {hasKey && (
+                <button
+                  type="button"
+                  className="link-btn link-btn--danger"
+                  onClick={() => {
+                    onClearApiKey();
+                    apiKeyInputRef.current?.focus();
+                  }}
+                >
+                  Remove saved key
+                </button>
+              )}
+            </div>
+          </section>
+
+          <section className="sheet-section" aria-labelledby="settings-capture">
+            <div className="sheet-section-head">
+              <h3 id="settings-capture" className="sheet-section-title">
+                Capture
+              </h3>
+            </div>
+
+            <label className="switch-row" htmlFor="save-thumbnails-checkbox">
+              <span className="switch-text">
+                <span className="switch-title">Save snapshots</span>
+                <span className="switch-hint">Attach a small camera still to each pin.</span>
+              </span>
+              <input
+                id="save-thumbnails-checkbox"
+                name="saveThumbnails"
+                type="checkbox"
+                role="switch"
+                className="switch"
+                checked={saveThumbnails}
+                onChange={(e) => onSaveThumbnailsChange(e.target.checked)}
+              />
+            </label>
+
+            <label className="switch-row" htmlFor="simulate-mode-checkbox">
+              <span className="switch-text">
+                <span className="switch-title">Simulate GPS and camera</span>
+                <span className="switch-hint">
+                  Try the full capture-to-map flow on a laptop, no phone or HTTPS needed.
+                </span>
+              </span>
+              <input
+                id="simulate-mode-checkbox"
+                name="simulateMode"
+                type="checkbox"
+                role="switch"
+                className="switch"
+                checked={simulateMode}
+                onChange={(e) => onSimulateModeChange(e.target.checked)}
+              />
+            </label>
+
+            {simulateMode && (
+              <div className="field">
+                <label htmlFor="sim-location-select" className="field-label">
+                  Simulated place
+                </label>
+                <select
+                  id="sim-location-select"
+                  name="simPresetId"
+                  className="text-input select-input"
+                  value={simPresetId}
+                  onChange={(e) => onSimPresetIdChange(e.target.value)}
+                >
+                  {SIMULATED_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
-          </div>
-          <small className="toggle-subtext">
-            Stored only in this browser for testing. Never written to the server.
-          </small>
+          </section>
         </div>
-
-        <label className="toggle-label" htmlFor="save-thumbnails-checkbox">
-          <span>
-            <ShieldCheck size={16} aria-hidden="true" style={{ verticalAlign: 'middle', marginRight: 6 }} />
-            Save Thumbnails
-            <span className="toggle-subtext">
-              On by default — saves a snapshot thumbnail with each pin
-            </span>
-          </span>
-          <input
-            id="save-thumbnails-checkbox"
-            name="saveThumbnails"
-            type="checkbox"
-            checked={saveThumbnails}
-            onChange={(e) => onSaveThumbnailsChange(e.target.checked)}
-          />
-        </label>
-
-        <label className="toggle-label" htmlFor="simulate-mode-checkbox">
-          <span>
-            Simulate GPS &amp; Webcam
-            <span className="toggle-subtext">
-              Test full pipeline from a laptop without mobile HTTPS
-            </span>
-          </span>
-          <input
-            id="simulate-mode-checkbox"
-            name="simulateMode"
-            type="checkbox"
-            checked={simulateMode}
-            onChange={(e) => onSimulateModeChange(e.target.checked)}
-          />
-        </label>
-
-        {simulateMode && (
-          <label className="toggle-label" htmlFor="sim-location-select">
-            <span>Simulated Location</span>
-            <select
-              id="sim-location-select"
-              name="simPresetId"
-              aria-label="Simulated Location Preset"
-              className="sim-select"
-              value={simPresetId}
-              onChange={(e) => onSimPresetIdChange(e.target.value)}
-            >
-              {SIMULATED_PRESETS.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
       </aside>
     </div>
   );

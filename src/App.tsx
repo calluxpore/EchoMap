@@ -57,7 +57,7 @@ function EchoMapShell() {
     document.documentElement.setAttribute('data-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#161c1a' : '#f7f9fa');
+      meta.setAttribute('content', theme === 'dark' ? '#1c1c1c' : '#f2f1ec');
     }
   }, [theme]);
 
@@ -172,7 +172,7 @@ function EchoMapShell() {
       <main
         id="main-content"
         className={`unified-workspace workspace--${viewMode}`}
-        aria-label="EchoMap Unified Capture and Map Workspace"
+        aria-label="EchoMap workspace"
       >
         <CapturePanel
           apiKey={apiKey}

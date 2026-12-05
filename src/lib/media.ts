@@ -414,7 +414,7 @@ export function watchLiveGps(
   onError: (message: string) => void
 ): () => void {
   if (!('geolocation' in navigator)) {
-    onError('Geolocation is unavailable in this browser. Enable Simulate GPS & Webcam to test.');
+    onError('Geolocation is unavailable in this browser. Turn on Simulate GPS and camera in Settings to try EchoMap.');
     return () => undefined;
   }
 

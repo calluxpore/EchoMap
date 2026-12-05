@@ -4,8 +4,8 @@
 
 Designed as a unified single-page workspace with persistent mode switching (**Split** `/`, **Capture** `/capture`, **Map** `/map`) that keeps active camera, microphone, GPS, and Gemini Live streams alive across view changes:
 - **`/` (Unified Split View — Default):** Displays the **Capture Studio** and real-time **OpenStreetMap + Spatial memories** side-by-side on desktop (stacked on mobile) so newly pinned memories appear immediately on the map.
-- **`/capture` (Capture Focus):** Dedicated **left vertical control sidebar** (**Start Live**, **Quick Pin**, **Mute**, **Retry / Refresh GPS**) paired with an unobstructed camera viewport, docked top telemetry strip, docked Companion caption bar, and instant **Last captured pin** toast with **View on map**.
-- **`/map` (Map Focus):** Full-screen OpenStreetMap workspace synced over WebSockets (`/ws`) with a collapsible **Spatial memories** sidebar (compact `48×48` thumbnails, search, and category filters), live GPS location marker + **Locate Me**, and a keyboard-accessible detail drawer.
+- **`/capture` (Capture Focus):** Full-height camera viewport with a status and GPS/mic toolbar above it, the Companion caption below it, and one control dock (**Start live**, **Quick pin**, **Mute**, **Retry / Refresh GPS**). A **Pinned** toast with **Show on map** appears after each save.
+- **`/map` (Map Focus):** Full-screen OpenStreetMap workspace synced over WebSockets (`/ws`) with one floating **Memories** panel (search, category filters, `56×56` thumbnails) that swaps to a memory's details in place, category-icon pins, a live GPS marker with a **My location** button, and full keyboard support.
 
 ---
 
@@ -17,15 +17,15 @@ Designed as a unified single-page workspace with persistent mode switching (**Sp
 - **Silent Visual Captioning on Quick Pin:**
   - Clicking **Quick Pin** captures the current frame and uses `gemini-2.5-flash` (when an API key is entered) to automatically generate a structured title, 1-sentence visual description, and category without requiring voice input.
 - **In-App Gemini API Key & Global Settings Drawer (No `.env` Required):**
-  - Click the always-visible **Settings** button in the top-right navigation bar from any view to configure your **Gemini API Key** (with Show/Hide and Clear controls, stored only in browser `localStorage` under `echomap_gemini_api_key`), **Save Thumbnails**, and **Simulate GPS & Webcam**.
+  - Click the always-visible **Settings** button in the top-right navigation bar from any view to configure your **Gemini API Key** (with Show/Hide and Clear controls, stored only in browser `localStorage` under `echomap_gemini_api_key`), **Save snapshots**, and **Simulate GPS and camera**.
 - **Open-Source Map & Zero Paid Infrastructure:**
   - Uses **Leaflet** with **OpenStreetMap** tiles (`https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png`)—no map API key required.
   - Local Node.js + Express + WebSocket (`ws`) backend persisting memories to `data/memories.json` (seeded automatically on first run).
 - **WCAG 2.1 AA Accessibility & Inclusive Design:**
-  - High-contrast **Dark** (`green-black-bone`) and **Light** (`cool-white-slate`) themes with `IBM Plex Sans` + `IBM Plex Mono` (`tabular-nums`).
-  - Minimum `48x48px` touch targets in the Capture left sidebar, `aria-live="polite"` status announcements, semantic landmarks, and full keyboard navigation (`Tab`, `Enter`, `Escape`) on the Map timeline & detail drawer.
-  - **Simulate GPS & Webcam** mode in **Settings** to test the full camera-to-map pipeline from any desktop without mobile HTTPS geolocation.
-  - **Save Thumbnails** toggle lets you control whether snapshot thumbnails are attached to pins (raw video streams are never written to disk).
+  - **Dark** (`charcoal-room-sage`, dealt by the taste skill) and **Light** (warm stone) themes with `Geist` + `Geist Mono` (`tabular-nums`).
+  - `44×44px` touch targets on touch screens, `aria-live="polite"` status announcements, semantic landmarks, and full keyboard navigation (`Tab`, `Enter`, `Escape`) on the memories panel and settings sheet (focus is trapped in Settings and returned on close).
+  - **Simulate GPS and camera** mode in **Settings** to test the full camera-to-map pipeline from any desktop without mobile HTTPS geolocation.
+  - **Save snapshots** toggle lets you control whether snapshot thumbnails are attached to pins (raw video streams are never written to disk).
 
 ---
 
@@ -51,7 +51,7 @@ This starts:
 1. Open **`http://localhost:5173/`** for the unified **Split** workspace (Capture + Map on one page), or switch to **`/capture`** or **`/map`** from the top bar.
 2. Click **Settings** in the top-right navigation bar:
    - Paste your Gemini API key to enable **Start Live** (`gemini-4-live`) and AI visual captioning on **Quick Pin**.
-   - Optionally enable **Simulate GPS & Webcam** if testing without hardware camera/GPS permissions.
+   - Optionally enable **Simulate GPS and camera** if testing without hardware camera/GPS permissions.
 
 ### 4. Build, Test, and Production Run
 ```bash
@@ -86,7 +86,7 @@ Mobile browsers (Safari on iOS, Chrome on Android) **require HTTPS** to grant Ca
    ```
    *(You can also use `ngrok http 5173`.)*
 3. Open the generated `https://....trycloudflare.com/` (or `/capture`) URL on your phone in a **regular (non-Private) browser tab**.
-4. Allow **Camera**, **Microphone**, and **Location** when prompted, open **Settings** in the top-right bar to paste your Gemini API key, and tap **Start Live** (or **Quick Pin**) in the left sidebar.
+4. Allow **Camera**, **Microphone**, and **Location** when prompted, open **Settings** in the top-right bar to paste your Gemini API key, and tap **Start live** (or **Quick pin**) in the control dock under the camera.
 5. Open `http://localhost:5173/` (or `/map`) on your desktop browser to watch pins and thumbnails appear live over WebSocket.
 
 ### Option 2: Same Wi-Fi Without a Tunnel (Android Chrome Only)
@@ -100,7 +100,7 @@ Mobile browsers (Safari on iOS, Chrome on Android) **require HTTPS** to grant Ca
   1. Open iPhone **Settings -> Privacy & Security -> Location Services** and make sure **Location Services** is **ON**.
   2. Tap **Safari Websites** -> set **Allow Location Access** to **While Using the App**.
   3. Toggle **Precise Location** **ON** (without Precise Location, iOS blurs coordinates by 1–5 km).
-- **Retry / Refresh GPS:** EchoMap sequences GPS permission after camera setup and provides a **Retry GPS** (or **Refresh GPS**) button in the Capture left sidebar to trigger a fresh high-accuracy fix from a user tap.
+- **Retry / Refresh GPS:** EchoMap sequences GPS permission after camera setup and provides a **Retry GPS** (or **Refresh GPS**) button in the Capture control dock to trigger a fresh high-accuracy fix from a user tap.
 
 ---
 
@@ -108,7 +108,7 @@ Mobile browsers (Safari on iOS, Chrome on Android) **require HTTPS** to grant Ca
 
 - **Voice Pinning (`"Pin this"` / `"Remember this"`):** While **Gemini Live** is active, saying *"pin this"*, *"remember this location"*, or *"save this"* triggers the `pin_memory` tool (with an automatic voice-intent captioning fallback if Gemini responds conversationally without emitting a tool call).
 - **Silent Capture (`Quick Pin`):** Tap **Quick Pin** anytime—without speaking—to snap a thumbnail and automatically generate a Gemini title, visual description, and category.
-- **No Mobile HTTPS / Testing on Laptop:** Open top-right **Settings** and enable **Simulate GPS & Webcam** to test the full pipeline with a synthetic camera feed and selectable GPS presets.
+- **No Mobile HTTPS / Testing on Laptop:** Open top-right **Settings** and enable **Simulate GPS and camera** to test the full pipeline with a synthetic camera feed and selectable GPS presets.
 
 ---
 
@@ -116,7 +116,7 @@ Mobile browsers (Safari on iOS, Chrome on Android) **require HTTPS** to grant Ca
 
 ```text
 EchoMap/
-├── index.html                  # App shell, Google Fonts (IBM Plex Sans / Mono)
+├── index.html                  # App shell, Google Fonts (Geist / Geist Mono)
 ├── package.json                # Scripts & dependencies
 ├── vite.config.ts              # Vite dev server & /api, /ws proxy to port 3001
 ├── vitest.config.ts            # Vitest Node test runner config
@@ -133,8 +133,8 @@ EchoMap/
     ├── styles/
     │   └── theme.css           # High-contrast Dark/Light tokens & layout styles
     ├── components/
-    │   ├── CapturePanel.tsx    # Left control sidebar, telemetry/caption bars & camera studio
-    │   ├── MapPanel.tsx        # Leaflet OSM view, live GPS dot, 48x48 timeline & detail drawer
+    │   ├── CapturePanel.tsx    # Camera viewport, status toolbar, companion caption & control dock
+    │   ├── MapPanel.tsx        # Leaflet OSM view, live GPS dot, floating memories list/detail panel
     │   ├── SettingsDrawer.tsx  # Global top-right Settings dialog (API key, thumbnails, sim mode)
     │   ├── TopNav.tsx          # Split/Capture/Map switcher, Live Sync, theme & Settings button
     │   └── LiveAnnouncer.tsx   # Polite aria-live screen reader announcer

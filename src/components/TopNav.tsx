@@ -1,5 +1,5 @@
-import { Camera, Columns2, Contrast, MapPin, Radio, Settings } from 'lucide-react';
-import { NavLink } from 'react-router-dom';
+import { Camera, Columns2, Map as MapIcon, Moon, Settings, Sun } from 'lucide-react';
+import { NavLink, useLocation } from 'react-router-dom';
 
 export interface TopNavProps {
   theme: 'dark' | 'light';
@@ -11,6 +11,12 @@ export interface TopNavProps {
   onToggleSettings: () => void;
 }
 
+const VIEWS = [
+  { to: '/', label: 'Split', Icon: Columns2 },
+  { to: '/capture', label: 'Capture', Icon: Camera },
+  { to: '/map', label: 'Map', Icon: MapIcon },
+] as const;
+
 export function TopNav({
   theme,
   onToggleTheme,
@@ -20,92 +26,88 @@ export function TopNav({
   hasApiKey,
   onToggleSettings,
 }: TopNavProps) {
+  const { pathname } = useLocation();
+  const activeIndex = Math.max(
+    0,
+    VIEWS.findIndex((v) => v.to === pathname)
+  );
+
   return (
     <header className="top-nav">
       <div className="brand">
         <span className="brand-mark" aria-hidden="true">
-          <MapPin size={17} />
+          <svg viewBox="0 0 32 32" width="28" height="28">
+            <rect width="32" height="32" rx="8" fill="currentColor" />
+            <path
+              d="M16 7.5c-3.6 0-6.5 2.8-6.5 6.4 0 4.6 5.3 9.6 6 10.2.3.3.7.3 1 0 .7-.6 6-5.6 6-10.2 0-3.6-2.9-6.4-6.5-6.4Z"
+              fill="var(--bg-app)"
+            />
+            <circle cx="16" cy="14" r="2.4" fill="var(--accent)" />
+          </svg>
         </span>
-        <span>EchoMap</span>
+        <span className="brand-name">EchoMap</span>
       </div>
 
-      <nav className="nav-links" aria-label="Workspace view">
-        <NavLink
-          end
-          to="/"
-          className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-        >
-          <Columns2 size={17} aria-hidden="true" />
-          <span>Split</span>
-        </NavLink>
-        <NavLink
-          to="/capture"
-          className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-        >
-          <Camera size={17} aria-hidden="true" />
-          <span>Capture</span>
-        </NavLink>
-        <NavLink
-          to="/map"
-          className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-        >
-          <MapPin size={17} aria-hidden="true" />
-          <span>Map</span>
-        </NavLink>
+      <nav className="view-switch" aria-label="Workspace view">
+        <span
+          className="view-switch-indicator"
+          aria-hidden="true"
+          style={{ transform: `translateX(${activeIndex * 100}%)` }}
+        />
+        {VIEWS.map(({ to, label, Icon }) => (
+          <NavLink
+            key={to}
+            end
+            to={to}
+            className={({ isActive }) => `view-switch-link${isActive ? ' active' : ''}`}
+          >
+            <Icon size={16} aria-hidden="true" />
+            <span className="view-switch-label">{label}</span>
+          </NavLink>
+        ))}
       </nav>
 
       <div className="nav-actions">
-        {isGeminiLive && (
-          <div className="sync-pill gemini-live-pill" title="Gemini 4 Live session is active">
-            <span className="sync-dot online" aria-hidden="true" />
-            <span>Gemini Live</span>
-          </div>
-        )}
-
-        <div
-          className="sync-pill"
-          title={wsConnected ? 'Real-time sync connected' : 'Reconnecting sync'}
-        >
+        <div className="status-group" aria-label="Connection status">
+          {isGeminiLive && (
+            <span className="status-item status-item--live" title="Gemini Live session is running">
+              <span className="status-dot status-dot--live" aria-hidden="true" />
+              <span className="status-text">Live</span>
+            </span>
+          )}
           <span
-            className={`sync-dot${wsConnected ? ' online' : ''}`}
-            aria-hidden="true"
-          />
-          <Radio size={14} aria-hidden="true" />
-          <span className="sync-pill-text">
-            {wsConnected ? 'Live Sync' : 'Reconnecting'}
+            className="status-item"
+            title={wsConnected ? 'Map sync connected' : 'Map sync reconnecting'}
+          >
+            <span
+              className={`status-dot${wsConnected ? ' status-dot--ok' : ' status-dot--warn'}`}
+              aria-hidden="true"
+            />
+            <span className="status-text">{wsConnected ? 'Synced' : 'Reconnecting'}</span>
           </span>
         </div>
 
         <button
           type="button"
-          className="theme-toggle"
+          className="icon-btn"
           onClick={onToggleTheme}
-          aria-pressed={theme === 'light'}
-          aria-label={
-            theme === 'dark'
-              ? 'Switch to high-contrast light mode'
-              : 'Switch to high-contrast dark mode'
-          }
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
         >
-          <Contrast size={17} aria-hidden="true" />
-          <span className="nav-btn-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+          {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
         </button>
 
         <button
           type="button"
-          className={`nav-settings-btn${settingsOpen ? ' active' : ''}`}
+          className={`icon-btn settings-btn${settingsOpen ? ' is-open' : ''}`}
           onClick={onToggleSettings}
           aria-expanded={settingsOpen}
           aria-controls="echomap-settings-drawer"
-          aria-label="Open EchoMap settings"
+          aria-label={hasApiKey ? 'Open settings' : 'Open settings (Gemini API key needed)'}
+          title="Settings"
         >
-          <Settings size={17} aria-hidden="true" />
-          <span className="nav-btn-label">Settings</span>
-          <span
-            className={`settings-key-dot${hasApiKey ? ' ready' : ''}`}
-            title={hasApiKey ? 'Gemini API key saved' : 'Gemini API key needed'}
-            aria-hidden="true"
-          />
+          <Settings size={18} aria-hidden="true" />
+          {!hasApiKey && <span className="settings-badge" aria-hidden="true" />}
         </button>
       </div>
     </header>

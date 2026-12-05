@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  CameraOff,
   MapPin,
   Mic,
   MicOff,
   Navigation,
   Play,
   RefreshCw,
+  Settings,
   Square,
   X,
 } from 'lucide-react';
@@ -68,7 +70,7 @@ export function CapturePanel({
   const [muted, setMuted] = useState<boolean>(false);
   const [micLevel, setMicLevel] = useState<number>(0);
   const [caption, setCaption] = useState<string>(
-    'Say "Pin this" or tap Quick Pin to capture a spatial memory.'
+    'Say “pin this” or press Quick pin to save what the camera sees.'
   );
 
   const [cameraReady, setCameraReady] = useState<boolean>(false);
@@ -185,7 +187,7 @@ export function CapturePanel({
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraReady(false);
-      setCameraError('Camera API unavailable. Enable Simulate GPS & Webcam to test.');
+      setCameraError('Camera not available in this browser. Turn on Simulate GPS and camera in Settings to try EchoMap.');
       return () => undefined;
     }
 
@@ -212,7 +214,7 @@ export function CapturePanel({
         setCameraReady(false);
         setCameraError(
           err instanceof Error
-            ? `${err.message}. Turn on Simulate GPS & Webcam to test on desktop.`
+            ? `${err.message}. Turn on Simulate GPS and camera in Settings to try EchoMap on a laptop.`
             : 'Camera access unavailable.'
         );
       });
@@ -477,155 +479,172 @@ export function CapturePanel({
     }
   };
 
+  const statusTone =
+    sessionStatus === 'connected'
+      ? 'live'
+      : sessionStatus === 'error'
+        ? 'error'
+        : sessionStatus === 'connecting'
+          ? 'busy'
+          : 'idle';
+  const micPercent = Math.round(micLevel * 100);
+  const litBars = Math.min(5, Math.ceil(micLevel * 8));
+
   return (
-    <section className="capture-pane" aria-label="Live Capture Studio">
-      <div className="capture-sidebar" role="region" aria-label="Capture controls">
-        <button
-          type="button"
-          className={`capture-btn ${isLive ? 'active-danger' : 'primary'}`}
-          onClick={() => void startLiveSession()}
-        >
-          {isLive ? <Square size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
-          <span>{isLive ? 'Stop Live' : 'Start Live'}</span>
-        </button>
+    <section className="capture-pane pane" aria-labelledby="capture-pane-title">
+      <h2 id="capture-pane-title" className="sr-only">
+        Capture
+      </h2>
 
-        <button
-          type="button"
-          className="capture-btn"
-          onClick={() => void handleQuickPin()}
-          disabled={quickPinBusy}
-        >
-          <MapPin size={19} aria-hidden="true" />
-          <span>{quickPinBusy ? 'Pinning…' : 'Quick Pin'}</span>
-        </button>
+      <div className="pane-toolbar">
+        <div className="session-status" role="status" aria-live="polite">
+          <span className={`status-dot status-dot--${statusTone}`} aria-hidden="true" />
+          <span className="session-status-text">{statusMessage}</span>
+        </div>
 
-        <button
-          type="button"
-          className="capture-btn"
-          onClick={handleToggleMute}
-          aria-pressed={muted}
-        >
-          {muted ? <MicOff size={19} aria-hidden="true" /> : <Mic size={19} aria-hidden="true" />}
-          <span>{muted ? 'Unmute' : 'Mute'}</span>
-        </button>
+        <div className="telemetry">
+          <span className="telemetry-gps mono-num" title={gpsError ?? 'GPS position'}>
+            <MapPin size={14} aria-hidden="true" />
+            {gpsFix ? (
+              <span>
+                {gpsFix.lat.toFixed(4)}, {gpsFix.lng.toFixed(4)}
+                {gpsFix.accuracyMeters !== null ? ` ±${gpsFix.accuracyMeters} m` : ''}
+                {gpsFix.simulated ? ' · sim' : ''}
+              </span>
+            ) : (
+              <span className="telemetry-gps-pending">{gpsError ?? 'Finding GPS…'}</span>
+            )}
+          </span>
 
-        {!simulateMode && (
-          <button
-            type="button"
-            className="capture-btn"
-            onClick={() => void handleRequestGps()}
-            disabled={gpsRequesting}
-            aria-label={gpsFix ? 'Refresh GPS lock' : 'Enable or retry GPS location'}
+          <span
+            className={`mic-meter${muted ? ' is-muted' : ''}`}
+            role="img"
+            aria-label={muted ? 'Microphone muted' : `Microphone level ${micPercent} percent`}
           >
-            <RefreshCw size={18} aria-hidden="true" />
-            <span>{gpsRequesting ? 'Locating…' : gpsFix ? 'Refresh GPS' : 'Retry GPS'}</span>
-          </button>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className={`mic-bar${i < litBars && !muted ? ' on' : ''}`} />
+            ))}
+          </span>
+        </div>
+      </div>
+
+      <div className="capture-viewport">
+        {simulateMode ? (
+          <canvas
+            ref={simCanvasRef}
+            width={960}
+            height={540}
+            className="capture-media"
+            aria-label="Simulated rear camera viewfinder"
+          />
+        ) : (
+          <video
+            ref={videoRef}
+            className="capture-media"
+            playsInline
+            muted
+            autoPlay
+            aria-label="Live rear camera viewfinder"
+          />
+        )}
+
+        {(cameraError || !cameraReady) && !simulateMode && (
+          <div className="viewport-empty">
+            <span className="viewport-empty-icon" aria-hidden="true">
+              <CameraOff size={22} />
+            </span>
+            <p className="viewport-empty-text">{cameraError ?? 'Starting the camera…'}</p>
+            {cameraError && (
+              <button type="button" className="btn btn--secondary" onClick={() => onOpenSettings(false)}>
+                <Settings size={17} aria-hidden="true" />
+                <span>Open settings</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {lastPinnedMemory && (
+          <aside className="pin-toast" aria-label="Last saved pin">
+            {lastPinnedMemory.thumbnailDataUrl && (
+              <img
+                src={lastPinnedMemory.thumbnailDataUrl}
+                alt={`Snapshot of ${lastPinnedMemory.title}`}
+                className="pin-toast-thumb"
+              />
+            )}
+            <div className="pin-toast-body">
+              <span className="pin-toast-label">Pinned</span>
+              <strong className="pin-toast-title">{lastPinnedMemory.title}</strong>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => onInspectMemoryOnMap(lastPinnedMemory)}
+              >
+                <Navigation size={14} aria-hidden="true" />
+                <span>Show on map</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              className="icon-btn icon-btn--sm"
+              aria-label="Dismiss last pin"
+              onClick={() => setLastPinnedMemory(null)}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </aside>
         )}
       </div>
 
-      <div className="capture-stage-col">
-        <div className="capture-telemetry-bar">
-          <div className="hud-status-group" role="status" aria-live="polite">
-            <span
-              className={`hud-dot${sessionStatus === 'connected' ? ' live' : sessionStatus === 'error' ? ' error' : ''}`}
-              aria-hidden="true"
-            />
-            <span className="hud-status-text">{statusMessage}</span>
-          </div>
-
-          <div className="hud-telemetry-group">
-            <span className="hud-gps-readout mono-num" title={gpsError ?? 'Live GPS fix'}>
-              <MapPin size={14} aria-hidden="true" />
-              {gpsFix ? (
-                <span>
-                  {gpsFix.lat.toFixed(4)}, {gpsFix.lng.toFixed(4)}
-                  {gpsFix.accuracyMeters !== null ? ` ±${gpsFix.accuracyMeters}m` : ''}
-                  {gpsFix.simulated ? ' (Sim)' : ''}
-                </span>
-              ) : (
-                <span>{gpsError ?? 'Acquiring GPS…'}</span>
-              )}
-            </span>
-
-            <div className="hud-mic-wrap" aria-label="Microphone audio level">
-              <Mic size={14} aria-hidden="true" />
-              <div className="mic-meter" aria-hidden="true">
-                <div
-                  className="mic-meter-fill"
-                  style={{ width: `${Math.round(micLevel * 100)}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="capture-viewport">
-          {simulateMode ? (
-            <canvas
-              ref={simCanvasRef}
-              width={960}
-              height={540}
-              className="capture-media"
-              aria-label="Simulated rear camera viewfinder"
-            />
-          ) : (
-            <video
-              ref={videoRef}
-              className="capture-media"
-              playsInline
-              muted
-              autoPlay
-              aria-label="Live rear camera viewfinder"
-            />
-          )}
-
-          {(cameraError || !cameraReady) && !simulateMode && (
-            <div className="capture-camera-warning">
-              {cameraError ?? 'Initializing camera…'}
-            </div>
-          )}
-
-          {lastPinnedMemory && (
-            <aside className="capture-pin-preview" aria-label="Last captured pin preview">
-              {lastPinnedMemory.thumbnailDataUrl && (
-                <img
-                  src={lastPinnedMemory.thumbnailDataUrl}
-                  alt={`Captured thumbnail for ${lastPinnedMemory.title}`}
-                  className="capture-pin-preview-thumb"
-                />
-              )}
-              <div className="capture-pin-preview-body">
-                <div className="capture-pin-preview-header">
-                  <strong>{lastPinnedMemory.title}</strong>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    style={{ minWidth: 32, minHeight: 32 }}
-                    aria-label="Dismiss last pin preview"
-                    onClick={() => setLastPinnedMemory(null)}
-                  >
-                    <X size={15} aria-hidden="true" />
-                  </button>
-                </div>
-                <p className="capture-pin-preview-desc">{lastPinnedMemory.description}</p>
-                <div className="capture-pin-preview-actions">
-                  <button
-                    type="button"
-                    className="btn-inline-action"
-                    onClick={() => onInspectMemoryOnMap(lastPinnedMemory)}
-                  >
-                    <Navigation size={13} aria-hidden="true" />
-                    <span>View on map</span>
-                  </button>
-                </div>
-              </div>
-            </aside>
-          )}
-        </div>
-
-        <div className="capture-companion-bar" aria-live="polite">
+      <div className="capture-console">
+        <p className="companion" aria-live="polite">
           <span className="companion-label">Companion</span>
           <span className="companion-text">{caption}</span>
+        </p>
+
+        <div className="capture-controls" role="group" aria-label="Capture controls">
+          <button
+            type="button"
+            className={`btn btn--grow ${isLive ? 'btn--danger' : 'btn--primary'}`}
+            onClick={() => void startLiveSession()}
+          >
+            {isLive ? <Square size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
+            <span>{isLive ? 'Stop live' : 'Start live'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={() => void handleQuickPin()}
+            disabled={quickPinBusy}
+          >
+            <MapPin size={17} aria-hidden="true" />
+            <span>{quickPinBusy ? 'Pinning…' : 'Quick pin'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn icon-btn--lg"
+            onClick={handleToggleMute}
+            aria-pressed={muted}
+            aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
+            title={muted ? 'Unmute' : 'Mute'}
+          >
+            {muted ? <MicOff size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
+          </button>
+
+          {!simulateMode && (
+            <button
+              type="button"
+              className={`icon-btn icon-btn--lg${gpsRequesting ? ' is-spinning' : ''}`}
+              onClick={() => void handleRequestGps()}
+              disabled={gpsRequesting}
+              aria-label={gpsFix ? 'Refresh GPS position' : 'Retry GPS'}
+              title={gpsFix ? 'Refresh GPS' : 'Retry GPS'}
+            >
+              <RefreshCw size={18} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
     </section>
