@@ -1026,9 +1026,13 @@ a {
   height: 100%;
 }
 
-/* Harmonize Leaflet controls & dark-mode tile contrast */
+/* Harmonize Leaflet controls & true dark-mode OSM tiles */
+.leaflet-container {
+  background: var(--bg-primary) !important;
+}
+
 html[data-theme='dark'] .leaflet-tile-pane {
-  filter: brightness(0.86) contrast(1.04) saturate(0.88);
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(75%);
 }
 
 .leaflet-bar {
