@@ -304,7 +304,7 @@ export function MapPanel({
         <div className="sidebar-header">
           <div className="sidebar-title-row">
             <h2>
-              Spatial Memories <span className="sidebar-count">({filteredMemories.length})</span>
+              Spatial memories <span className="sidebar-count">({filteredMemories.length})</span>
             </h2>
             <button
               type="button"
@@ -370,8 +370,9 @@ export function MapPanel({
                   onClick={(e) => openMemoryDrawer(memory, e.currentTarget)}
                 >
                   <div className="memory-card-meta">
-                    <span className={`category-badge ${memory.category}`}>
-                      {CATEGORY_LABELS[memory.category]}
+                    <span className="category-chip">
+                      <span className={`cat-dot ${memory.category}`} aria-hidden="true" />
+                      <span>{CATEGORY_LABELS[memory.category]}</span>
                     </span>
                     <time className="mono-num" dateTime={memory.createdAt}>
                       {new Date(memory.createdAt).toLocaleTimeString([], {
@@ -444,10 +445,11 @@ export function MapPanel({
           >
             <div className="drawer-header">
               <div>
-                <span className={`category-badge ${selectedMemory.category}`}>
-                  {CATEGORY_LABELS[selectedMemory.category]}
+                <span className="category-chip">
+                  <span className={`cat-dot ${selectedMemory.category}`} aria-hidden="true" />
+                  <span>{CATEGORY_LABELS[selectedMemory.category]}</span>
                 </span>
-                <h2 id="drawer-title" style={{ marginTop: 8 }}>
+                <h2 id="drawer-title">
                   {selectedMemory.title}
                 </h2>
               </div>
@@ -473,28 +475,30 @@ export function MapPanel({
               </div>
             )}
 
-            <div className="drawer-section">
-              <div className="drawer-label">Visual Description</div>
-              <div>{selectedMemory.description}</div>
-            </div>
-
-            {selectedMemory.spokenTranscript && (
-              <div className="drawer-section">
-                <div className="drawer-label">Spoken Transcript</div>
-                <div>“{selectedMemory.spokenTranscript}”</div>
+            <div className="drawer-rows">
+              <div className="drawer-row">
+                <div className="drawer-label">Visual description</div>
+                <div className="drawer-value">{selectedMemory.description}</div>
               </div>
-            )}
 
-            <div className="drawer-section">
-              <div className="drawer-label">Coordinates &amp; Time</div>
-              <div className="mono-num">
-                {selectedMemory.lat.toFixed(5)}, {selectedMemory.lng.toFixed(5)}
-                {selectedMemory.accuracyMeters !== null
-                  ? ` (±${selectedMemory.accuracyMeters}m)`
-                  : ''}
-              </div>
-              <div className="mono-num" style={{ color: 'var(--text-secondary)', marginTop: 4, fontSize: '0.85rem' }}>
-                {new Date(selectedMemory.createdAt).toLocaleString()}
+              {selectedMemory.spokenTranscript && (
+                <div className="drawer-row">
+                  <div className="drawer-label">Spoken transcript</div>
+                  <div className="drawer-value drawer-quote">“{selectedMemory.spokenTranscript}”</div>
+                </div>
+              )}
+
+              <div className="drawer-row">
+                <div className="drawer-label">Coordinates &amp; time</div>
+                <div className="drawer-value mono-num">
+                  {selectedMemory.lat.toFixed(5)}, {selectedMemory.lng.toFixed(5)}
+                  {selectedMemory.accuracyMeters !== null
+                    ? ` (±${selectedMemory.accuracyMeters}m)`
+                    : ''}
+                </div>
+                <div className="drawer-meta mono-num">
+                  {new Date(selectedMemory.createdAt).toLocaleString()}
+                </div>
               </div>
             </div>
 

@@ -24,10 +24,9 @@ export function TopNav({
     <header className="top-nav">
       <div className="brand">
         <span className="brand-mark" aria-hidden="true">
-          <MapPin size={18} />
+          <MapPin size={17} />
         </span>
         <span>EchoMap</span>
-        <span className="brand-sub">Spatial Memory</span>
       </div>
 
       <nav className="nav-links" aria-label="Workspace view">

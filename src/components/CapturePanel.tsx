@@ -523,28 +523,8 @@ export function CapturePanel({
         )}
       </div>
 
-      <div className="capture-stage">
-        {simulateMode ? (
-          <canvas
-            ref={simCanvasRef}
-            width={960}
-            height={540}
-            className="capture-media"
-            aria-label="Simulated rear camera viewfinder"
-          />
-        ) : (
-          <video
-            ref={videoRef}
-            className="capture-media"
-            playsInline
-            muted
-            autoPlay
-            aria-label="Live rear camera viewfinder"
-          />
-        )}
-
-        {/* Consolidated single top HUD bar */}
-        <div className="capture-hud-bar">
+      <div className="capture-stage-col">
+        <div className="capture-telemetry-bar">
           <div className="hud-status-group" role="status" aria-live="polite">
             <span
               className={`hud-dot${sessionStatus === 'connected' ? ' live' : sessionStatus === 'error' ? ' error' : ''}`}
@@ -579,51 +559,73 @@ export function CapturePanel({
           </div>
         </div>
 
-        {(cameraError || !cameraReady) && !simulateMode && (
-          <div className="capture-caption-bar capture-camera-warning">
-            {cameraError ?? 'Initializing camera…'}
-          </div>
-        )}
+        <div className="capture-viewport">
+          {simulateMode ? (
+            <canvas
+              ref={simCanvasRef}
+              width={960}
+              height={540}
+              className="capture-media"
+              aria-label="Simulated rear camera viewfinder"
+            />
+          ) : (
+            <video
+              ref={videoRef}
+              className="capture-media"
+              playsInline
+              muted
+              autoPlay
+              aria-label="Live rear camera viewfinder"
+            />
+          )}
 
-        {lastPinnedMemory && (
-          <aside className="capture-pin-preview" aria-label="Last captured pin preview">
-            {lastPinnedMemory.thumbnailDataUrl && (
-              <img
-                src={lastPinnedMemory.thumbnailDataUrl}
-                alt={`Captured thumbnail for ${lastPinnedMemory.title}`}
-                className="capture-pin-preview-thumb"
-              />
-            )}
-            <div className="capture-pin-preview-body">
-              <div className="capture-pin-preview-header">
-                <strong>{lastPinnedMemory.title}</strong>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  style={{ minWidth: 32, minHeight: 32 }}
-                  aria-label="Dismiss last pin preview"
-                  onClick={() => setLastPinnedMemory(null)}
-                >
-                  <X size={15} aria-hidden="true" />
-                </button>
-              </div>
-              <p className="capture-pin-preview-desc">{lastPinnedMemory.description}</p>
-              <div className="capture-pin-preview-actions">
-                <button
-                  type="button"
-                  className="hud-gps-btn"
-                  onClick={() => onInspectMemoryOnMap(lastPinnedMemory)}
-                >
-                  <Navigation size={13} aria-hidden="true" />
-                  <span>View on Map</span>
-                </button>
-              </div>
+          {(cameraError || !cameraReady) && !simulateMode && (
+            <div className="capture-camera-warning">
+              {cameraError ?? 'Initializing camera…'}
             </div>
-          </aside>
-        )}
+          )}
 
-        <div className="capture-caption-bar" aria-live="polite">
-          <strong>Companion:</strong> {caption}
+          {lastPinnedMemory && (
+            <aside className="capture-pin-preview" aria-label="Last captured pin preview">
+              {lastPinnedMemory.thumbnailDataUrl && (
+                <img
+                  src={lastPinnedMemory.thumbnailDataUrl}
+                  alt={`Captured thumbnail for ${lastPinnedMemory.title}`}
+                  className="capture-pin-preview-thumb"
+                />
+              )}
+              <div className="capture-pin-preview-body">
+                <div className="capture-pin-preview-header">
+                  <strong>{lastPinnedMemory.title}</strong>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    style={{ minWidth: 32, minHeight: 32 }}
+                    aria-label="Dismiss last pin preview"
+                    onClick={() => setLastPinnedMemory(null)}
+                  >
+                    <X size={15} aria-hidden="true" />
+                  </button>
+                </div>
+                <p className="capture-pin-preview-desc">{lastPinnedMemory.description}</p>
+                <div className="capture-pin-preview-actions">
+                  <button
+                    type="button"
+                    className="btn-inline-action"
+                    onClick={() => onInspectMemoryOnMap(lastPinnedMemory)}
+                  >
+                    <Navigation size={13} aria-hidden="true" />
+                    <span>View on map</span>
+                  </button>
+                </div>
+              </div>
+            </aside>
+          )}
+        </div>
+
+        <div className="capture-companion-bar" aria-live="polite">
+          <span className="companion-label">Companion</span>
+          <span className="companion-text">{caption}</span>
         </div>
       </div>
     </section>
