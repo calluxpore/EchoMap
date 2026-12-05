@@ -1,13 +1,25 @@
-import { Camera, Contrast, MapPin, Radio } from 'lucide-react';
+import { Camera, Columns2, Contrast, MapPin, Radio, Settings } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
 export interface TopNavProps {
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
   wsConnected: boolean;
+  isGeminiLive: boolean;
+  settingsOpen: boolean;
+  hasApiKey: boolean;
+  onToggleSettings: () => void;
 }
 
-export function TopNav({ theme, onToggleTheme, wsConnected }: TopNavProps) {
+export function TopNav({
+  theme,
+  onToggleTheme,
+  wsConnected,
+  isGeminiLive,
+  settingsOpen,
+  hasApiKey,
+  onToggleSettings,
+}: TopNavProps) {
   return (
     <header className="top-nav">
       <div className="brand">
@@ -18,7 +30,15 @@ export function TopNav({ theme, onToggleTheme, wsConnected }: TopNavProps) {
         <span className="brand-sub">Spatial Memory</span>
       </div>
 
-      <nav className="nav-links" aria-label="Primary">
+      <nav className="nav-links" aria-label="Workspace view">
+        <NavLink
+          end
+          to="/"
+          className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+        >
+          <Columns2 size={17} aria-hidden="true" />
+          <span>Split</span>
+        </NavLink>
         <NavLink
           to="/capture"
           className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
@@ -36,6 +56,13 @@ export function TopNav({ theme, onToggleTheme, wsConnected }: TopNavProps) {
       </nav>
 
       <div className="nav-actions">
+        {isGeminiLive && (
+          <div className="sync-pill gemini-live-pill" title="Gemini 4 Live session is active">
+            <span className="sync-dot online" aria-hidden="true" />
+            <span>Gemini Live</span>
+          </div>
+        )}
+
         <div
           className="sync-pill"
           title={wsConnected ? 'Real-time sync connected' : 'Reconnecting sync'}
@@ -62,7 +89,24 @@ export function TopNav({ theme, onToggleTheme, wsConnected }: TopNavProps) {
           }
         >
           <Contrast size={17} aria-hidden="true" />
-          <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+          <span className="nav-btn-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`nav-settings-btn${settingsOpen ? ' active' : ''}`}
+          onClick={onToggleSettings}
+          aria-expanded={settingsOpen}
+          aria-controls="echomap-settings-drawer"
+          aria-label="Open EchoMap settings"
+        >
+          <Settings size={17} aria-hidden="true" />
+          <span className="nav-btn-label">Settings</span>
+          <span
+            className={`settings-key-dot${hasApiKey ? ' ready' : ''}`}
+            title={hasApiKey ? 'Gemini API key saved' : 'Gemini API key needed'}
+            aria-hidden="true"
+          />
         </button>
       </div>
     </header>

@@ -3,17 +3,25 @@ import L from 'leaflet';
 import {
   Crosshair,
   List,
+  LocateFixed,
   Search,
   Trash2,
   X,
 } from 'lucide-react';
 import { MEMORY_CATEGORIES, type Memory, type MemoryCategory } from '../../shared/types';
 import { deleteMemory } from '../lib/api';
-import { useLiveAnnouncer } from '../components/LiveAnnouncer';
+import type { GpsFix } from '../lib/media';
+import { useLiveAnnouncer } from './LiveAnnouncer';
 
-export interface MapPageProps {
+export type WorkspaceViewMode = 'split' | 'capture' | 'map';
+
+export interface MapPanelProps {
   memories: Memory[];
+  selectedMemoryId: string | null;
+  onSelectMemoryId: (id: string | null) => void;
   onMemoryDeletedLocal: (id: string) => void;
+  liveGps: GpsFix | null;
+  viewMode: WorkspaceViewMode;
 }
 
 const CATEGORY_LABELS: Record<MemoryCategory, string> = {
@@ -30,29 +38,59 @@ const CATEGORY_CODES: Record<MemoryCategory, string> = {
   personal: 'P',
 };
 
-function createMarkerIcon(category: MemoryCategory): L.DivIcon {
+function createMarkerIcon(category: MemoryCategory, selected = false): L.DivIcon {
   return L.divIcon({
     className: '',
-    html: `<div class="echomap-marker-pin ${category}" role="img" aria-label="${CATEGORY_LABELS[category]} memory pin">${CATEGORY_CODES[category]}</div>`,
+    html: `<div class="echomap-marker-pin ${category}${selected ? ' is-selected' : ''}" role="img" aria-label="${CATEGORY_LABELS[category]} memory pin">${CATEGORY_CODES[category]}</div>`,
     iconSize: [36, 36],
     iconAnchor: [18, 18],
   });
 }
 
-export function MapPage({ memories, onMemoryDeletedLocal }: MapPageProps) {
+function createLiveGpsIcon(): L.DivIcon {
+  return L.divIcon({
+    className: '',
+    html: '<div class="echomap-live-gps-dot" role="img" aria-label="Your current live location"></div>',
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+  });
+}
+
+function getInitialSidebarState(viewMode: WorkspaceViewMode): boolean {
+  if (typeof window === 'undefined') return true;
+  if (viewMode === 'map') return window.innerWidth >= 768;
+  return window.innerWidth >= 1380;
+}
+
+export function MapPanel({
+  memories,
+  selectedMemoryId,
+  onSelectMemoryId,
+  onMemoryDeletedLocal,
+  liveGps,
+  viewMode,
+}: MapPanelProps) {
   const { announce } = useLiveAnnouncer();
 
   const mapHostRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const liveGpsLayerRef = useRef<L.LayerGroup | null>(null);
   const closeDrawerBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const prevTopMemoryIdRef = useRef<string | null>(memories[0]?.id ?? null);
+  const userToggledSidebarRef = useRef(false);
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => getInitialSidebarState(viewMode));
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<'all' | MemoryCategory>('all');
-  const [selectedMemoryId, setSelectedMemoryId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Smart sidebar auto-adjustment when switching view modes unless user explicitly toggled it
+  useEffect(() => {
+    if (userToggledSidebarRef.current) return;
+    setSidebarOpen(getInitialSidebarState(viewMode));
+  }, [viewMode]);
 
   const filteredMemories = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -88,30 +126,36 @@ export function MapPage({ memories, onMemoryDeletedLocal }: MapPageProps) {
     return counts;
   }, [memories]);
 
-  const openMemoryDrawer = useCallback((memory: Memory, triggerEl?: HTMLElement | null) => {
-    if (triggerEl) {
-      lastTriggerRef.current = triggerEl;
-    }
-    setSelectedMemoryId(memory.id);
-    mapRef.current?.setView([memory.lat, memory.lng], 17, { animate: true });
-    announce(`Opened details for ${memory.title}`);
-  }, [announce]);
+  const openMemoryDrawer = useCallback(
+    (memory: Memory, triggerEl?: HTMLElement | null) => {
+      if (triggerEl) {
+        lastTriggerRef.current = triggerEl;
+      }
+      onSelectMemoryId(memory.id);
+      mapRef.current?.setView([memory.lat, memory.lng], 17, { animate: true });
+      announce(`Opened details for ${memory.title}`);
+    },
+    [announce, onSelectMemoryId]
+  );
 
   const closeMemoryDrawer = useCallback(() => {
-    setSelectedMemoryId(null);
+    onSelectMemoryId(null);
     const trigger = lastTriggerRef.current;
     lastTriggerRef.current = null;
     if (trigger) {
       window.requestAnimationFrame(() => trigger.focus());
     }
-  }, []);
+  }, [onSelectMemoryId]);
 
   // Initialize Leaflet + OpenStreetMap
   useEffect(() => {
     if (!mapHostRef.current || mapRef.current) return;
 
-    const initialCenter: [number, number] =
-      memories.length > 0 ? [memories[0].lat, memories[0].lng] : [30.2689, 78.0061];
+    const initialCenter: [number, number] = liveGps
+      ? [liveGps.lat, liveGps.lng]
+      : memories.length > 0
+        ? [memories[0].lat, memories[0].lng]
+        : [30.2689, 78.0061];
 
     const map = L.map(mapHostRef.current, {
       center: initialCenter,
@@ -124,18 +168,27 @@ export function MapPage({ memories, onMemoryDeletedLocal }: MapPageProps) {
       maxZoom: 19,
     }).addTo(map);
 
-    const layerGroup = L.layerGroup().addTo(map);
+    const markersLayer = L.layerGroup().addTo(map);
+    const liveLayer = L.layerGroup().addTo(map);
     mapRef.current = map;
-    markersLayerRef.current = layerGroup;
+    markersLayerRef.current = markersLayer;
+    liveGpsLayerRef.current = liveLayer;
+
+    const ro = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    ro.observe(mapHostRef.current);
 
     return () => {
+      ro.disconnect();
       map.remove();
       mapRef.current = null;
       markersLayerRef.current = null;
+      liveGpsLayerRef.current = null;
     };
   }, []);
 
-  // Sync markers whenever filteredMemories changes
+  // Sync memory pins whenever filteredMemories or selectedMemoryId changes
   useEffect(() => {
     const layer = markersLayerRef.current;
     if (!layer) return;
@@ -143,7 +196,7 @@ export function MapPage({ memories, onMemoryDeletedLocal }: MapPageProps) {
 
     for (const memory of filteredMemories) {
       const marker = L.marker([memory.lat, memory.lng], {
-        icon: createMarkerIcon(memory.category),
+        icon: createMarkerIcon(memory.category, memory.id === selectedMemoryId),
         title: memory.title,
         alt: `${memory.title} (${CATEGORY_LABELS[memory.category]})`,
         keyboard: true,
@@ -155,7 +208,46 @@ export function MapPage({ memories, onMemoryDeletedLocal }: MapPageProps) {
 
       marker.addTo(layer);
     }
-  }, [filteredMemories, openMemoryDrawer]);
+  }, [filteredMemories, selectedMemoryId, openMemoryDrawer]);
+
+  // Sync live GPS dot + accuracy circle
+  useEffect(() => {
+    const layer = liveGpsLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    if (!liveGps) return;
+
+    if (liveGps.accuracyMeters !== null && liveGps.accuracyMeters > 0) {
+      L.circle([liveGps.lat, liveGps.lng], {
+        radius: liveGps.accuracyMeters,
+        color: '#9fc7b8',
+        weight: 1.5,
+        fillColor: '#9fc7b8',
+        fillOpacity: 0.14,
+      }).addTo(layer);
+    }
+
+    L.marker([liveGps.lat, liveGps.lng], {
+      icon: createLiveGpsIcon(),
+      title: liveGps.simulated ? 'Simulated Current Location' : 'Current Live GPS Location',
+      interactive: false,
+    }).addTo(layer);
+  }, [liveGps]);
+
+  // Pan smoothly to newly arrived memory or externally selected memory
+  useEffect(() => {
+    if (selectedMemory) {
+      mapRef.current?.setView([selectedMemory.lat, selectedMemory.lng], 17, { animate: true });
+    }
+  }, [selectedMemory]);
+
+  useEffect(() => {
+    const top = memories[0];
+    if (top && prevTopMemoryIdRef.current && top.id !== prevTopMemoryIdRef.current) {
+      mapRef.current?.setView([top.lat, top.lng], 17, { animate: true });
+    }
+    prevTopMemoryIdRef.current = top?.id ?? null;
+  }, [memories]);
 
   // Focus management and Escape key for the accessible detail drawer
   useEffect(() => {
@@ -174,13 +266,13 @@ export function MapPage({ memories, onMemoryDeletedLocal }: MapPageProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedMemory, closeMemoryDrawer]);
 
-  // Reflow Leaflet size when sidebar toggles
+  // Reflow Leaflet size when sidebar or viewMode changes
   useEffect(() => {
     const timer = window.setTimeout(() => {
       mapRef.current?.invalidateSize();
-    }, 50);
+    }, 60);
     return () => window.clearTimeout(timer);
-  }, [sidebarOpen]);
+  }, [sidebarOpen, viewMode]);
 
   const handleDelete = async (memory: Memory) => {
     setDeleting(true);
@@ -196,8 +288,14 @@ export function MapPage({ memories, onMemoryDeletedLocal }: MapPageProps) {
     }
   };
 
+  const handleLocateMe = () => {
+    if (!liveGps) return;
+    mapRef.current?.setView([liveGps.lat, liveGps.lng], 17, { animate: true });
+    announce('Centered map on your current location.');
+  };
+
   return (
-    <main id="main-content" className="map-layout" aria-label="Desktop Map Mode">
+    <section className="map-pane" aria-label="Interactive OpenStreetMap and Timeline">
       <aside
         id="timeline-panel"
         aria-label="Pinned memories timeline"
@@ -205,13 +303,16 @@ export function MapPage({ memories, onMemoryDeletedLocal }: MapPageProps) {
       >
         <div className="sidebar-header">
           <div className="sidebar-title-row">
-            <h1>
+            <h2>
               Spatial Memories <span className="sidebar-count">({filteredMemories.length})</span>
-            </h1>
+            </h2>
             <button
               type="button"
               className="icon-btn"
-              onClick={() => setSidebarOpen(false)}
+              onClick={() => {
+                userToggledSidebarRef.current = true;
+                setSidebarOpen(false);
+              }}
               aria-label="Collapse timeline sidebar"
             >
               <X size={18} aria-hidden="true" />
@@ -279,17 +380,21 @@ export function MapPage({ memories, onMemoryDeletedLocal }: MapPageProps) {
                       })}
                     </time>
                   </div>
-                  {memory.thumbnailDataUrl && (
-                    <div className="memory-card-thumb-frame">
-                      <img
-                        src={memory.thumbnailDataUrl}
-                        alt={`Snapshot for ${memory.title}`}
-                        className="memory-card-thumb"
-                      />
+                  <div className="memory-card-body">
+                    {memory.thumbnailDataUrl && (
+                      <div className="memory-card-thumb-frame">
+                        <img
+                          src={memory.thumbnailDataUrl}
+                          alt={`Snapshot for ${memory.title}`}
+                          className="memory-card-thumb"
+                        />
+                      </div>
+                    )}
+                    <div className="memory-card-text">
+                      <p className="memory-card-title">{memory.title}</p>
+                      <p className="memory-card-desc">{memory.description}</p>
                     </div>
-                  )}
-                  <p className="memory-card-title">{memory.title}</p>
-                  <p className="memory-card-desc">{memory.description}</p>
+                  </div>
                 </button>
               </li>
             ))
@@ -297,19 +402,36 @@ export function MapPage({ memories, onMemoryDeletedLocal }: MapPageProps) {
         </ul>
       </aside>
 
-      <section className="map-stage" aria-label="Interactive OpenStreetMap">
-        {!sidebarOpen && (
-          <button
-            type="button"
-            className="sidebar-toggle-fab"
-            onClick={() => setSidebarOpen(true)}
-            aria-expanded={sidebarOpen}
-            aria-controls="timeline-panel"
-          >
-            <List size={18} aria-hidden="true" />
-            <span>Timeline ({filteredMemories.length})</span>
-          </button>
-        )}
+      <div className="map-stage">
+        <div className="map-floating-controls">
+          {!sidebarOpen && (
+            <button
+              type="button"
+              className="map-fab-btn"
+              onClick={() => {
+                userToggledSidebarRef.current = true;
+                setSidebarOpen(true);
+              }}
+              aria-expanded={sidebarOpen}
+              aria-controls="timeline-panel"
+            >
+              <List size={17} aria-hidden="true" />
+              <span>Memories ({filteredMemories.length})</span>
+            </button>
+          )}
+
+          {liveGps && (
+            <button
+              type="button"
+              className="map-fab-btn"
+              onClick={handleLocateMe}
+              aria-label="Center map on current GPS location"
+            >
+              <LocateFixed size={17} aria-hidden="true" />
+              <span>Locate Me</span>
+            </button>
+          )}
+        </div>
 
         <div ref={mapHostRef} className="leaflet-container-host" />
 
@@ -402,7 +524,7 @@ export function MapPage({ memories, onMemoryDeletedLocal }: MapPageProps) {
             </div>
           </aside>
         )}
-      </section>
-    </main>
+      </div>
+    </section>
   );
 }

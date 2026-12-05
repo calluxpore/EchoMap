@@ -2,9 +2,10 @@
 
 **EchoMap** is an assistive, accessibility-first spatial memory web application that streams live camera and microphone input to **Gemini 4 Live** (`gemini-4-live`) and pins visual observations in real time on an open-source **Leaflet + OpenStreetMap** map.
 
-Designed for dual-device or single-device workflows:
-- **`/capture` (Mobile Capture Mode):** One-handed, high-contrast camera + audio interface that streams 1 FPS JPEG frames and 16 kHz PCM audio to Gemini, plays back 24 kHz PCM voice responses, attaches live GPS coordinates, and displays instant captured thumbnail + caption previews.
-- **`/map` (Desktop Map Mode):** Full-screen OpenStreetMap workspace synced over WebSockets (`/ws`) with a collapsible timeline sidebar, category filters, search, thumbnails, and a keyboard-accessible detail drawer.
+Designed as a unified workspace with persistent mode switching (**Split** `/`, **Capture** `/capture`, **Map** `/map`):
+- **`/` (Unified Split View):** Shows the live **Capture Studio** and real-time **OpenStreetMap + Memories** side-by-side on desktop (stacked on mobile) so newly pinned memories appear immediately on the map without switching pages or interrupting active camera/audio streams.
+- **`/capture` (Capture Focus):** Full-screen one-handed camera + audio interface streaming 1 FPS JPEG frames and 16 kHz PCM audio to Gemini, playing back 24 kHz PCM responses, attaching live GPS coordinates, and showing instant thumbnail + caption previews.
+- **`/map` (Map Focus):** Full-screen OpenStreetMap workspace synced over WebSockets (`/ws`) with a collapsible timeline sidebar, live GPS location indicator, category filters, search, thumbnails, and a keyboard-accessible detail drawer.
 
 ---
 
@@ -128,19 +129,18 @@ EchoMap/
 │   └── app.test.ts             # API and WebSocket broadcast unit tests
 └── src/
     ├── main.tsx                # App mount & Leaflet CSS import
-    ├── App.tsx                 # Router (/capture, /map), theme state, WebSocket sync
+    ├── App.tsx                 # Unified Split/Capture/Map workspace, theme & WebSocket sync
     ├── styles/
     │   └── theme.css           # High-contrast Dark/Light tokens & layout styles
     ├── components/
-    │   ├── TopNav.tsx          # Primary navigation, Live Sync badge, theme toggle
+    │   ├── CapturePanel.tsx    # Live camera, audio, Gemini Live, API key & simulation UI
+    │   ├── MapPanel.tsx        # Leaflet OSM view, live GPS dot, timeline & detail drawer
+    │   ├── TopNav.tsx          # Split/Capture/Map switcher, Live Sync & theme toggle
     │   └── LiveAnnouncer.tsx   # Polite aria-live screen reader announcer
-    ├── lib/
-    │   ├── api.ts              # REST helpers and reconnecting WebSocket client
-    │   ├── geminiLive.ts       # Gemini 4 Live session client & frame captioning
-    │   └── media.ts            # 16kHz PCM mic, 24kHz PCM player, 1 FPS JPEG & GPS helpers
-    └── pages/
-        ├── CapturePage.tsx     # /capture mobile camera, audio, API key & simulation UI
-        └── MapPage.tsx         # /map Leaflet OSM view, timeline sidebar & detail drawer
+    └── lib/
+        ├── api.ts              # REST helpers and reconnecting WebSocket client
+        ├── geminiLive.ts       # Gemini 4 Live session client & frame captioning
+        └── media.ts            # 16kHz PCM mic, 24kHz PCM player, 1 FPS JPEG & GPS helpers
 ```
 
 ---
